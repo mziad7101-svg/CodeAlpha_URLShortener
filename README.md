@@ -4,14 +4,7 @@ A simple URL Shortener API built using **Node.js, Express.js, and PostgreSQL**.
 
 ## Project Overview
 
-This project allows users to convert long URLs into short URLs.
-
-Users can:
-
-- Shorten long URLs.
-- Store URLs in a PostgreSQL database.
-- Redirect users from short URLs to their original URLs.
-- Retrieve stored URLs using unique short codes.
+This project converts valid long URLs into short URLs. It stores each URL and its generated short code in PostgreSQL, then redirects visitors from the short URL to the original URL.
 
 ## Technologies Used
 
@@ -24,11 +17,12 @@ Users can:
 
 ## Features
 
-- Generate unique short codes using nanoid.
+- Generate six-character short codes using nanoid.
 - Store original URLs and short codes in PostgreSQL.
-- Redirect users to original URLs.
-- Handle invalid URLs and missing short codes.
-- Secure database configuration using environment variables.
+- Retry a short-code insert if it collides with an existing `short_code` (up to five insert attempts total).
+- Accept only valid absolute HTTP and HTTPS URLs.
+- Redirect short URLs to their original URLs and return 404 for unknown codes.
+- Configure database connection settings with environment variables.
 
 ## Installation
 
@@ -50,7 +44,7 @@ cd CodeAlpha_URLShortener
 npm install
 ```
 
-4. Create a `.env` file in the project root:
+4. Create a `.env` file in the project root with your PostgreSQL connection settings:
 
 ```env
 DB_USER=postgres
@@ -59,6 +53,15 @@ DB_NAME=url_shortener
 DB_PASSWORD=your_password
 DB_PORT=5432
 ```
+
+The server port and short URL base are optional. `PORT` defaults to `3000`. If `BASE_URL` is not set, short URLs use `http://localhost:<PORT>` (for example, `http://localhost:3000`). To use a custom domain, add values such as:
+
+```env
+PORT=4000
+BASE_URL=https://short.example.com
+```
+
+The `BASE_URL` value should be the public base address without a short code. A trailing slash is optional.
 
 5. Make sure PostgreSQL is running and create the `urls` table:
 
@@ -71,15 +74,13 @@ CREATE TABLE urls (
 );
 ```
 
-6. Start the server:
+6. Start the server from the project folder:
 
 ```bash
 node index.js
 ```
 
-The server will run on:
-
-`http://localhost:3000`
+The server checks its PostgreSQL connection before listening. If the check succeeds, it starts on the configured `PORT` (or `3000` by default). If PostgreSQL is unavailable, startup fails and the Express server does not start.
 
 ## API Endpoints
 
@@ -87,13 +88,17 @@ The server will run on:
 
 **GET /**
 
-Returns a welcome message.
+Returns the text `Welcome to URL Shortener API!`.
 
 ### 2. Shorten URL
 
 **POST /shorten**
 
-Request Body:
+Request body must be JSON containing a valid absolute HTTP or HTTPS URL. Other protocols, malformed URLs, missing values, non-string values, empty strings, and whitespace-only strings are rejected with HTTP 400.
+
+Validation errors return a JSON object with a `message` such as `URL is required`, `URL must be a string`, `URL must not be empty`, or `URL must be a valid absolute HTTP or HTTPS URL`.
+
+Request:
 
 ```json
 {
@@ -101,7 +106,7 @@ Request Body:
 }
 ```
 
-Example Response:
+Successful response (HTTP 201):
 
 ```json
 {
@@ -112,6 +117,8 @@ Example Response:
 }
 ```
 
+The `shortUrl` value uses `BASE_URL` and the generated code. If a generated code conflicts with the database's unique `short_code` constraint, the endpoint generates another code and retries, up to five insert attempts total. Other database errors are not retried. If all attempts fail, the endpoint returns HTTP 500 with a JSON response containing `message: "Database Error"` and the database error.
+
 ### 3. Redirect to Original URL
 
 **GET /:shortCode**
@@ -120,9 +127,7 @@ Example:
 
 `http://localhost:3000/abc123`
 
-Redirects the user to the original URL.
-
-If the short code does not exist, the API returns a 404 error.
+If the code exists, the server redirects to the stored original URL. If it does not exist, the response is HTTP 404 with `URL not found`. A database error during lookup returns HTTP 500 with `Server Error`.
 
 ## Database
 
@@ -130,8 +135,14 @@ The project uses PostgreSQL to store:
 
 - ID
 - Original URL
-- Short Code
-- Creation Date
+- Short code
+- Creation date
+
+The `short_code` column must have a unique constraint for collision detection and retries to work.
+
+## Testing
+
+There is no implemented automated test suite. The `npm test` script is currently a placeholder and exits with an error; it does not run tests.
 
 ## Author
 
