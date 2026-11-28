@@ -26,25 +26,27 @@ This project converts valid long URLs into short URLs. It stores each URL and it
 
 ## Installation
 
-1. Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/mziad7101-svg/CodeAlpha_URLShortener.git
 ```
 
-2. Navigate to the project folder:
+### 2. Navigate to the project folder
 
 ```bash
 cd CodeAlpha_URLShortener
 ```
 
-3. Install dependencies:
+### 3. Install dependencies
 
 ```bash
 npm install
 ```
 
-4. Create a `.env` file in the project root with your PostgreSQL connection settings:
+### 4. Create a `.env` file in the project root
+
+Add your PostgreSQL connection settings:
 
 ```env
 DB_USER=postgres
@@ -54,7 +56,11 @@ DB_PASSWORD=your_password
 DB_PORT=5432
 ```
 
-The server port and short URL base are optional. `PORT` defaults to `3000`. If `BASE_URL` is not set, short URLs use `http://localhost:<PORT>` (for example, `http://localhost:3000`). To use a custom domain, add values such as:
+The server port and short URL base are optional.
+
+`PORT` defaults to `3000`. If `BASE_URL` is not set, short URLs use `http://localhost:<PORT>`.
+
+For example:
 
 ```env
 PORT=4000
@@ -63,7 +69,9 @@ BASE_URL=https://short.example.com
 
 The `BASE_URL` value should be the public base address without a short code. A trailing slash is optional.
 
-5. Make sure PostgreSQL is running and create the `urls` table:
+### 5. Create the database table
+
+Make sure PostgreSQL is running and create the `urls` table:
 
 ```sql
 CREATE TABLE urls (
@@ -74,7 +82,9 @@ CREATE TABLE urls (
 );
 ```
 
-6. Start the server from the project folder:
+### 6. Start the server
+
+Run the following command from the project folder:
 
 ```bash
 node index.js
@@ -88,17 +98,28 @@ The server checks its PostgreSQL connection before listening. If the check succe
 
 **GET /**
 
-Returns the text `Welcome to URL Shortener API!`.
+Returns the text:
+
+```text
+Welcome to URL Shortener API!
+```
 
 ### 2. Shorten URL
 
 **POST /shorten**
 
-Request body must be JSON containing a valid absolute HTTP or HTTPS URL. Other protocols, malformed URLs, missing values, non-string values, empty strings, and whitespace-only strings are rejected with HTTP 400.
+Request body must be JSON containing a valid absolute HTTP or HTTPS URL.
 
-Validation errors return a JSON object with a `message` such as `URL is required`, `URL must be a string`, `URL must not be empty`, or `URL must be a valid absolute HTTP or HTTPS URL`.
+Other protocols, malformed URLs, missing values, non-string values, empty strings, and whitespace-only strings are rejected with HTTP 400.
 
-Request:
+Validation errors return a JSON object with a `message` such as:
+
+- `URL is required`
+- `URL must be a string`
+- `URL must not be empty`
+- `URL must be a valid absolute HTTP or HTTPS URL`
+
+#### Request
 
 ```json
 {
@@ -106,7 +127,7 @@ Request:
 }
 ```
 
-Successful response (HTTP 201):
+#### Successful Response (HTTP 201)
 
 ```json
 {
@@ -117,7 +138,9 @@ Successful response (HTTP 201):
 }
 ```
 
-The `shortUrl` value uses `BASE_URL` and the generated code. If a generated code conflicts with the database's unique `short_code` constraint, the endpoint generates another code and retries, up to five insert attempts total. Other database errors are not retried. If all attempts fail, the endpoint returns HTTP 500 with a JSON response containing `message: "Database Error"` and the database error.
+The `shortUrl` value uses `BASE_URL` and the generated code.
+
+If a generated code conflicts with the database's unique `short_code` constraint, the endpoint generates another code and retries, up to five insert attempts total. Other database errors are not retried. If all attempts fail, the endpoint returns HTTP 500 with a JSON response containing `message: "Database Error"` and the database error.
 
 ### 3. Redirect to Original URL
 
@@ -125,7 +148,9 @@ The `shortUrl` value uses `BASE_URL` and the generated code. If a generated code
 
 Example:
 
-`http://localhost:3000/abc123`
+```text
+http://localhost:3000/abc123
+```
 
 If the code exists, the server redirects to the stored original URL. If it does not exist, the response is HTTP 404 with `URL not found`. A database error during lookup returns HTTP 500 with `Server Error`.
 
