@@ -81,34 +81,52 @@ app.post('/shorten', async (req, res) => {
         });
     }
 
-    const shortCode = nanoid(6);
+    const maxInsertAttempts = 5;
+    let shortCode;
+    let result;
+    let insertError;
 
-    try {
+    for (let attempt = 0; attempt < maxInsertAttempts; attempt++) {
+        shortCode = nanoid(6);
 
-        const result = await pool.query(
-            'INSERT INTO urls (original_url, short_code) VALUES ($1, $2) RETURNING *',
-            [originalUrl, shortCode]
-        );
+        try {
+            result = await pool.query(
+                'INSERT INTO urls (original_url, short_code) VALUES ($1, $2) RETURNING *',
+                [originalUrl, shortCode]
+            );
+            break;
+        } catch (err) {
+            const isShortCodeCollision = err.code === '23505' && (
+                err.constraint?.toLowerCase().includes('short_code') ||
+                err.detail?.includes('(short_code)=')
+            );
 
-        console.log('Inserted data:', result.rows[0]);
+            if (isShortCodeCollision && attempt < maxInsertAttempts - 1) {
+                continue;
+            }
 
-        res.status(201).json({
-            message: 'URL shortened successfully',
-            originalUrl: originalUrl,
-            shortCode: shortCode,
-            shortUrl: `http://localhost:${PORT}/${shortCode}`
-        });
-
-    } catch (err) {
-
-        console.error('INSERT ERROR:', err.message);
-
-        res.status(500).json({
-            message: 'Database Error',
-            error: err.message
-        });
-
+            insertError = err;
+            break;
+        }
     }
+
+    if (insertError) {
+        console.error('INSERT ERROR:', insertError.message);
+
+        return res.status(500).json({
+            message: 'Database Error',
+            error: insertError.message
+        });
+    }
+
+    console.log('Inserted data:', result.rows[0]);
+
+    res.status(201).json({
+        message: 'URL shortened successfully',
+        originalUrl: originalUrl,
+        shortCode: shortCode,
+        shortUrl: `http://localhost:${PORT}/${shortCode}`
+    });
 
 });
 
