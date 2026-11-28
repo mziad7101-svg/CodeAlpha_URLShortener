@@ -9,7 +9,7 @@ const app = express();
 
 app.use(express.json());
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT ?? 3000);
 
 // PostgreSQL Connection
 const pool = new Pool({
