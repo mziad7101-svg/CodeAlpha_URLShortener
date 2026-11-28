@@ -20,15 +20,6 @@ const pool = new Pool({
     port: Number(process.env.DB_PORT)
 });
 
-// Test Database Connection
-pool.query('SELECT NOW()')
-    .then(() => {
-        console.log('PostgreSQL connected successfully!');
-    })
-    .catch((err) => {
-        console.error('Database connection error:', err.message);
-    });
-
 // Home Route
 app.get('/', (req, res) => {
     res.send('Welcome to URL Shortener API!');
@@ -163,6 +154,28 @@ app.get('/:shortCode', async (req, res) => {
 });
 
 // Start Server
-app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
-});
+async function startServer() {
+    try {
+        await pool.query('SELECT NOW()');
+        console.log('PostgreSQL connected successfully!');
+
+        app.listen(PORT, () => {
+            console.log(`Server is running on port ${PORT}`);
+        });
+    } catch (err) {
+        console.error(
+            'Startup failed: PostgreSQL is unavailable. The Express server was not started.',
+            err.message
+        );
+
+        try {
+            await pool.end();
+        } catch (closeErr) {
+            console.error('Failed to close PostgreSQL connection pool:', closeErr.message);
+        }
+
+        process.exitCode = 1;
+    }
+}
+
+startServer();
