@@ -39,13 +39,45 @@ app.post('/shorten', async (req, res) => {
 
     console.log('POST /shorten request received');
 
-    const originalUrl = req.body.url;
+    const originalUrl = req.body?.url;
 
     console.log('Received URL:', originalUrl);
 
-    if (!originalUrl) {
+    if (originalUrl === undefined || originalUrl === null) {
         return res.status(400).json({
             message: 'URL is required'
+        });
+    }
+
+    if (typeof originalUrl !== 'string') {
+        return res.status(400).json({
+            message: 'URL must be a string'
+        });
+    }
+
+    if (originalUrl.trim() === '') {
+        return res.status(400).json({
+            message: 'URL must not be empty'
+        });
+    }
+
+    let parsedUrl;
+
+    try {
+        if (originalUrl !== originalUrl.trim()) {
+            throw new Error('URL must not contain surrounding whitespace');
+        }
+
+        parsedUrl = new URL(originalUrl);
+    } catch (err) {
+        return res.status(400).json({
+            message: 'URL must be a valid absolute HTTP or HTTPS URL'
+        });
+    }
+
+    if (!['http:', 'https:'].includes(parsedUrl.protocol) || !parsedUrl.hostname) {
+        return res.status(400).json({
+            message: 'URL must be a valid absolute HTTP or HTTPS URL'
         });
     }
 
