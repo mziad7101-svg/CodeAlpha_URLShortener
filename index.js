@@ -10,6 +10,7 @@ const app = express();
 app.use(express.json());
 
 const PORT = Number(process.env.PORT ?? 3000);
+const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 
 // PostgreSQL Connection
 const pool = new Pool({
@@ -116,7 +117,7 @@ app.post('/shorten', async (req, res) => {
         message: 'URL shortened successfully',
         originalUrl: originalUrl,
         shortCode: shortCode,
-        shortUrl: `http://localhost:${PORT}/${shortCode}`
+        shortUrl: `${BASE_URL}/${shortCode}`
     });
 
 });
